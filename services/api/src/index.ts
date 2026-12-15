@@ -91,8 +91,9 @@ const jobs: Collection<JobDocument> = database.collection("jobs");
 const expenses: Collection<ExpenseDocument> = database.collection("expenses");
 const history: Collection<HistoryDocument> = database.collection("history");
 let localOwnerId: string | null = null;
+let initialization: Promise<void> | null = null;
 
-const app = express();
+export const app = express();
 const allowedOrigins = process.env.FRONTEND_ORIGIN?.split(",").map((origin) => origin.trim()).filter(Boolean)
   ?? ["http://localhost:5173", "http://127.0.0.1:5173"];
 app.use(cors({ origin: allowedOrigins }));
@@ -826,7 +827,7 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   res.status(500).json({ error: "Something went wrong. Please try again." });
 });
 
-async function start() {
+async function initializeDatabase() {
   await mongoClient.connect();
   await database.command({ ping: 1 });
   await Promise.all([
@@ -850,17 +851,27 @@ async function start() {
       passwordHash: "",
       createdAt: new Date()
     };
-    await owners.insertOne(owner);
-    localOwnerId = owner._id;
+    try {
+      await owners.insertOne(owner);
+      localOwnerId = owner._id;
+    } catch (error) {
+      const existingOwner = await owners.findOne({ email: owner.email });
+      if (!existingOwner) throw error;
+      localOwnerId = existingOwner._id;
+    }
   }
-  const port = Number(process.env.PORT ?? 4000);
-  app.listen(port, process.env.HOST ?? "0.0.0.0", () => {
-    console.log(`Tractor Accounting API listening on port ${port}`);
-  });
 }
 
-void start().catch(async (error: unknown) => {
-  console.error("API startup failed", error);
+export function initialize() {
+  if (!initialization) {
+    initialization = initializeDatabase().catch((error: unknown) => {
+      initialization = null;
+      throw error;
+    });
+  }
+  return initialization;
+}
+
+export async function closeDatabase() {
   await mongoClient.close();
-  process.exitCode = 1;
-});
+}

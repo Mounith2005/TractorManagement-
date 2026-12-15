@@ -1,5 +1,5 @@
 const API_URL = import.meta.env.VITE_API_URL
-  ?? `${window.location.protocol}//${window.location.hostname}:4000`;
+  ?? (import.meta.env.DEV ? `${window.location.protocol}//${window.location.hostname}:4000` : "");
 export type Customer = {
   id: string; name: string; phone: string; address: string;
   totalBilled?: number; totalPaid?: number; balance?: number;
