@@ -822,8 +822,8 @@ app.get("/api/dashboard", asyncRoute(async (req, res) => {
   ));
 }));
 
-app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-  console.error(err);
+app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
+  console.error(`${req.method} ${req.originalUrl} failed`, err);
   res.status(500).json({ error: "Something went wrong. Please try again." });
 });
 

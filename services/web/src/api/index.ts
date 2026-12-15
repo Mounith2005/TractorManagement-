@@ -33,8 +33,22 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       ...options.headers
     }
   });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error ?? "Could not complete the request");
+  const responseText = await response.text();
+  let data: unknown = {};
+  if (responseText) {
+    try {
+      data = JSON.parse(responseText) as unknown;
+    } catch {
+      data = {};
+    }
+  }
+  if (!response.ok) {
+    const error = data && typeof data === "object" && "error" in data ? data.error : undefined;
+    if (typeof error === "string") throw new Error(error);
+    throw new Error(response.status >= 500
+      ? `Server error (HTTP ${response.status}). Check the Vercel function logs.`
+      : `Request failed (HTTP ${response.status}).`);
+  }
   return data as T;
 }
 const query = (from: string, to: string) => `?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
